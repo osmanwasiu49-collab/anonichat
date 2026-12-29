@@ -3,7 +3,7 @@ main = "worker.js"
 compatibility_date = "2025-09-01"
 
 [vars]
-MAIL_FROM = "laminiayuba9@gmail.com"
+MAIL_FROM = "you@gmail.com"
 
 [assets]
 directory = "./public"

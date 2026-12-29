@@ -9,6 +9,8 @@ create table if not exists messages(id integer primary key autoincrement, thread
 create table if not exists tokens(hash text primary key, user text not null references users on delete cascade, kind text not null, expires integer not null);
 create table if not exists verified(user text primary key references users on delete cascade);
 create table if not exists seen(thread text not null references threads on delete cascade, side integer not null, at integer not null, primary key(thread,side));
+create table if not exists push(endpoint text not null, target text not null, primary key(endpoint,target));
+create table if not exists vapid(id integer primary key, jwk text not null);
 create table if not exists hits(key text, at integer);
 create index if not exists hits_i on hits(key,at);
 create index if not exists threads_i on threads(owner);

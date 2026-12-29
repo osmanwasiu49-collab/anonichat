@@ -13,6 +13,30 @@ async function mail(env,url,to,subject,line,link){
   body:JSON.stringify({sender:{name:'Anonichat',email:env.MAIL_FROM},to:[{email:to}],subject,textContent:line+'\n\n'+link})});
  if(!r.ok)console.error('Brevo',r.status,await r.text());
 }
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const alg={name:'ECDSA',namedCurve:'P-256'};
+// The push signing key is created on first use and kept in D1
+async function vapid(env){
+ const get=()=>env.DB.prepare('select jwk from vapid where id=1').first();let r=await get();
+ if(!r){const k=await crypto.subtle.generateKey(alg,true,['sign']);
+  await env.DB.prepare('insert or ignore into vapid values(1,?)').bind(JSON.stringify(await crypto.subtle.exportKey('jwk',k.privateKey))).run();r=await get()}
+ const j=JSON.parse(r.jwk);return{j,pub:b64(new Uint8Array([4,...unb64(j.x),...unb64(j.y)]))};
+}
+// Pushes carry no content: the phone only learns that something new arrived
+async function push(env,target){
+ try{
+  const subs=(await env.DB.prepare('select endpoint from push where target=?').bind(target).all()).results;if(!subs.length)return;
+  const{j,pub}=await vapid(env), key=await crypto.subtle.importKey('jwk',j,alg,false,['sign']);
+  for(const{endpoint}of subs){
+   const data=[{typ:'JWT',alg:'ES256'},{aud:new URL(endpoint).origin,exp:Math.floor(Date.now()/1000)+43200,sub:'mailto:'+env.MAIL_FROM}].map(o=>b64(enc(JSON.stringify(o)))).join('.');
+   const sig=b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},key,enc(data)));
+   const r=await fetch(endpoint,{method:'POST',headers:{authorization:`vapid t=${data}.${sig}, k=${pub}`,ttl:'86400',urgency:'high'}});
+   if(r.status===404||r.status===410)await env.DB.prepare('delete from push where endpoint=?').bind(endpoint).run();
+   else if(!r.ok)console.error('Push',r.status);
+  }
+ }catch(e){console.error('Push',e.message)}
+}
 export default{async fetch(req,env,ctx){
  const url=new URL(req.url);
  if(!url.pathname.startsWith('/api/'))return env.ASSETS.fetch(req);
@@ -73,7 +97,16 @@ export default{async fetch(req,env,ctx){
     await run('insert into users(id,email,salt,hash) values(?,?,?,?)',id,email,salt,await pbkdf(pw,salt));await login(id);await sendVerify({id,email})}
    return out(true);
   }
-  if(fn==='logout'){if(sid)await run('delete from sessions where hash=?',await sha(sid));headers['set-cookie']='sid=; Path=/; Max-Age=0';return out(true)}
+  if(fn==='push_key')return out((await vapid(env)).pub);
+  if(fn==='subscribe'){
+   const e=String(a.endpoint);let host='';try{const x=new URL(e);if(x.protocol==='https:')host=x.hostname}catch{}
+   must(e.length<600&&/(^fcm\.googleapis\.com|\.push\.services\.mozilla\.com|\.notify\.windows\.com|\.push\.apple\.com)$/.test(host),'This browser’s alert service is not supported.');
+   await limit('sub'+ip,60);const add_=t=>run('insert or ignore into push values(?,?)',e,t);
+   await run("delete from push where endpoint=? and target like 'u:%'",e);if(me)await add_('u:'+me.id);
+   for(const token of (Array.isArray(a.tokens)?a.tokens:[]).slice(0,20)){const h=await sha(String(token));if(await one('select 1 from threads where token_hash=?',h))await add_('t:'+h)}
+   return out(true);
+  }
+  if(fn==='logout'){if(me&&a.endpoint)await run('delete from push where endpoint=? and target=?',String(a.endpoint),'u:'+me.id);if(sid)await run('delete from sessions where hash=?',await sha(sid));headers['set-cookie']='sid=; Path=/; Max-Age=0';return out(true)}
   if(fn==='get_profile')return out(await one('select name,bio,accepting from users where username=?',String(a.u).toLowerCase()));
   if(fn==='send_first'){
    must(String(a.token).length>=32,'Invalid link.');const body=text(a.body);
@@ -83,7 +116,7 @@ export default{async fetch(req,env,ctx){
    const names=['Quiet Fox','Night Owl','Paper Moon','Velvet Echo','Hidden Comet','Soft Static'], id=crypto.randomUUID();
    await run('insert into threads(id,owner,token_hash,ip_hash,alias,blocked,last_at) values(?,?,?,?,?,?,?)',id,o.id,await sha(a.token),ip,
     names[Math.floor(Math.random()*6)]+' '+Math.floor(100+Math.random()*900),blocked,now);
-   await add(id,0,body);if(!blocked)await alertOwner(o.id);return out(true);
+   await add(id,0,body);if(!blocked){await alertOwner(o.id);ctx.waitUntil(push(env,'u:'+o.id))}return out(true);
   }
   if(fn==='badge'){
    let count=me?(await one('select coalesce(sum(unread),0) n from threads where owner=? and blocked=0',me.id)).n:0;const sent={};
@@ -101,7 +134,7 @@ export default{async fetch(req,env,ctx){
    if(fn==='anon_send'){
     must(!t.ended||t.blocked,'This conversation is closed.');must(t.replied,'You can write again once they reply.');
     const body=text(a.body);await limit('msg'+ip,20);
-    if(!t.blocked){await add(t.id,0,body);await run('update threads set unread=unread+1,last_at=?,archived=0 where id=?',now,t.id);await alertOwner(t.owner)}
+    if(!t.blocked){await add(t.id,0,body);await run('update threads set unread=unread+1,last_at=?,archived=0 where id=?',now,t.id);await alertOwner(t.owner);ctx.waitUntil(push(env,'u:'+t.owner))}
     return out(true);
    }
   }
@@ -122,7 +155,7 @@ export default{async fetch(req,env,ctx){
   must(t,'Conversation not found.');
   if(fn==='open_thread'){if(a.visible){await markSeen(t.id,1);if(t.unread)await run('update threads set unread=0 where id=?',t.id)}return out(await messages(t.id,1))}
   if(fn==='reply'){must(!t.ended,'This conversation is closed.');const body=text(a.body);await add(t.id,1,body);
-   await run('update threads set replied=1,last_at=? where id=?',now,t.id);return out(true)}
+   await run('update threads set replied=1,last_at=? where id=?',now,t.id);ctx.waitUntil(push(env,'t:'+t.token_hash));return out(true)}
   if(fn==='act'){
    const set={archive:'archived=1',restore:'archived=0',end:'ended=1',report:'reported=1',block:'ended=1,blocked=1'}[a.a];
    if(a.a==='delete')await run('delete from threads where id=?',t.id);

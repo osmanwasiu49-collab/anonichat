@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Anonichat</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#7657F6"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" href="/icon-192.png"><meta name="referrer" content="no-referrer"><title>Anonichat</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#F8F7FC;--fg:#171525;--card:#fff;--p:#7657F6;--soft:#ebe6ff;color-scheme:light dark}
@@ -28,12 +28,20 @@ button.link{background:none;border:0;color:var(--p);padding:.4rem 0}.note{min-he
 dialog{border:0;border-radius:20px;background:var(--card);color:var(--fg);max-width:20rem}summary{cursor:pointer;color:var(--p)}button:disabled{opacity:.5;cursor:wait}
 .logo{position:relative;display:inline-block}#dot{position:absolute;top:-6px;right:-9px;min-width:1.1rem;padding:0 .25rem;border-radius:99px;background:#e5243b;color:#fff;font:600 .7rem/1.1rem Inter,sans-serif;text-align:center}#dot:empty{display:none}
 .tick{display:inline;margin-left:.4rem;opacity:.7}.tick.read{color:#6fe3ff;opacity:1;font-weight:700}
-</style></head><body>
+body{padding:0 1rem calc(5.5rem + env(safe-area-inset-bottom));min-height:100vh;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:3;margin:0 -1rem;padding:calc(.8rem + env(safe-area-inset-top)) 1rem .8rem;background:#7657F6}header a{color:#fff}header .logo svg path:first-child{fill:#fff}header .logo svg path+path{fill:#7657F6}
+.top{top:3.4rem}.dock{bottom:0;padding-bottom:calc(.5rem + env(safe-area-inset-bottom))}.dock textarea{border-radius:24px}#send{border-radius:99px;min-width:3rem;min-height:3rem}
+nav.bottom{position:fixed;z-index:4;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--soft);padding-bottom:env(safe-area-inset-bottom)}
+.bottom button{flex:1;max-width:8.5rem;border:0;background:none;margin:0;padding:.5rem 0;font-size:.75rem;position:relative;opacity:.65}.bottom button.on{opacity:1;color:var(--p);font-weight:600}.bottom svg{display:block;margin:0 auto 2px}.bottom .badge{position:absolute;top:2px;left:55%}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tick svg{width:18px;height:14px;vertical-align:-2px}
+#splash{position:fixed;inset:0;z-index:20;background:#7657F6;color:#fff;display:grid;place-items:center;animation:bye .4s 1.6s forwards}#splash div{text-align:center;font:700 2rem 'Bricolage Grotesque',sans-serif;animation:pop .8s cubic-bezier(.2,1.4,.4,1) both}#splash svg{display:block;width:7rem;margin:0 auto 1rem}#splash p{position:absolute;bottom:calc(2rem + env(safe-area-inset-bottom));margin:0;font-weight:600}
+@keyframes pop{from{transform:scale(.4);opacity:0}}@keyframes bye{to{opacity:0;visibility:hidden}}@media(prefers-reduced-motion:reduce){#splash div{animation:none}}
+</style></head><body><div id="splash" aria-hidden="true"><div><svg viewBox="0 0 32 32"><path fill="#fff" d="M16 2C8 2 2 7.500 2 15c0 4 2 7 4 9v6l7-2.500c10 2 17-4 17-12.500S24 2 16 2z"/><path fill="#7657F6" d="M7 12q4-3 9 1 5-4 9-1-1 8-6 7l-3-2-3 2q-5 1-6-7z"/></svg>Anonichat</div><p>By WasiuTech</p></div>
 <header><a href="#" style="text-decoration:none"><span class="logo"><svg width="26" viewBox="0 0 32 32" style="vertical-align:-5px"><path fill="#7657F6" d="M16 2C8 2 2 7.500 2 15c0 4 2 7 4 9v6l7-2.500c10 2 17-4 17-12.500S24 2 16 2z"/><path fill="#fff" d="M7 12q4-3 9 1 5-4 9-1-1 8-6 7l-3-2-3 2q-5 1-6-7z"/></svg><span id="dot"></span></span> Anonichat</a></header>
 <div id="toast" role="status"></div><dialog id="ask"><form method="dialog"><p id="q"></p><button value="no">Cancel</button> <button class="main" value="yes">Confirm</button></form></dialog><main id="app"></main>
 <script>
 const $=id=>document.getElementById(id), app=$('app'), base=location.origin+location.pathname;
-let timer, toastT, run=0, tab='New';
+let timer, toastT, run=0, tab='Chats';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const toast=m=>{$('toast').textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').textContent='',3500)};
 const rpc=async(f,a={})=>{let r;try{r=await fetch('/api/'+f,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(a)})}catch{throw Error('You seem to be offline. Try again.')}
@@ -46,7 +54,9 @@ const ask=q=>new Promise(res=>{const d=$('ask');$('q').textContent=q;d.returnVal
 const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Link copied')}catch{toast('Press and hold the link to copy it')}};
 const when=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
 const back=(href='#',label='Back')=>`<p><a href="${href}">${label}</a></p>`;
-const composer=(label,ph='Write a message')=>`<div class="dock"><textarea id="text" maxlength="1000" placeholder="${ph}" aria-label="Message"></textarea><div class="bar"><small id="count">0/1000</small><button class="main" id="send">${label}</button></div></div>`;
+const paths={send:'M3 20l18-8L3 4v6l12 2-12 2z',chats:'M4 5h16v11H9l-5 4z',inbox:'M4 5h16v14H4zM4 13h5l1 2h4l1-2h5',share:'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',me:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0'};
+const icon=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[n]}"/></svg>`;
+const composer=(label,ph='Write a message')=>`<div class="dock"><textarea id="text" maxlength="1000" placeholder="${ph}" aria-label="Message"></textarea><div class="bar"><small id="count">0/1000</small><button class="main" id="send" aria-label="${label}">${label==='Send anonymously'?label:icon('send')}</button></div></div>`;
 // Keeps unsent text for this screen, counts characters, sends with Ctrl/Cmd+Enter
 function wire(key,fn){const t=$('text');t.value=store(sessionStorage,key)||'';
  const up=()=>{$('count').textContent=t.value.length+'/1000';store(sessionStorage,key,t.value)};t.oninput=up;up();
@@ -55,7 +65,7 @@ function wire(key,fn){const t=$('text');t.value=store(sessionStorage,key)||'';
 // Refreshes every 4s, redraws only when something changed
 async function poll(get,draw){const n=run;let last;const tick=async()=>{try{const d=await get();if(n!==run)return;const j=JSON.stringify(d);if(j!==last){last=j;draw(d)}}catch(e){if(n===run)toast(e.message)}if(n===run){clearTimeout(timer);timer=setTimeout(tick,4000)}};await tick();return tick}
 function bubbles(m){const near=innerHeight+scrollY>document.body.scrollHeight-200, first=!$('log').childElementCount;
- $('log').innerHTML=m.map(x=>`<div class="m ${x.mine?'me':''}">${esc(x.body)}<small>${when(x.at)}${x.mine?`<span class="tick ${x.read?'read':''}" title="${x.read?'Read':'Sent'}">${x.read?'✓✓':'✓'}</span>`:''}</small></div>`).join('');if(first||near)scrollTo(0,document.body.scrollHeight)}
+ $('log').innerHTML=m.map(x=>`<div class="m ${x.mine?'me':''}">${esc(x.body)}<small>${when(x.at)}${x.mine?`<span class="tick ${x.read?'read':''}" title="${x.read?'Read':'Sent'}"><svg class="i" viewBox="0 0 24 18" aria-hidden="true"><path d="${x.read?'M2 9l5 5L17 4M11 13l1 1L22 4':'M5 9l5 5L20 4'}"/></svg></span>`:''}</small></div>`).join('');if(first||near)scrollTo(0,document.body.scrollHeight)}
 
 async function publicPage(u,n){
  const p=await rpc('get_profile',{u});if(n!==run)return;
@@ -66,12 +76,12 @@ async function publicPage(u,n){
  wire('to:'+u,async body=>{const token=crypto.randomUUID()+crypto.randomUUID();await rpc('send_first',{u,body,token});
   store(localStorage,'chats',JSON.stringify([{token,to:p.name},...saved()]));store(sessionStorage,'to:'+u,'');
   const link=base+'#t/'+token;
-  app.innerHTML=`<h1>Message sent</h1><p>To see a reply, keep this private link. Anyone who has it can read the chat.</p><p class="card">${esc(link)}</p><button class="main" id="copy">Copy private link</button> <a href="#t/${token}">Open chat</a>${back('#','Get your own link')}`;
-  on('copy',()=>copy(link))});
+  app.innerHTML=`<h1>Message sent</h1><p>To see a reply, keep this private link. Anyone who has it can read the chat.</p><p class="card">${esc(link)}</p><p><button class="chip alerts">Turn on alerts</button></p><button class="main" id="copy">Copy private link</button> <a href="#t/${token}">Open chat</a>${back('#','Get your own link')}`;
+  on('copy',()=>copy(link));syncPush().catch(()=>{})});
  app.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{$('text').value=c.textContent;$('text').oninput();$('text').focus()});
 }
 async function anonChat(token,n){
- app.innerHTML=`${back()}<div id="head">Loading…</div><div id="log"></div><div id="box" hidden>${composer('Send')}<button class="link" id="end">End conversation</button></div>`;
+ app.innerHTML=`${back()}<div id="head">Loading…</div><div id="log"></div><div id="box" hidden>${composer('Send')}<button class="chip alerts">Turn on alerts</button> <button class="link" id="end">End conversation</button></div>`;
  let again;wire('t:'+token,async body=>{await rpc('anon_send',{token,body});store(sessionStorage,'t:'+token,'');await again()});
  on('end',async()=>{if(await ask('End this conversation for both of you?')){await rpc('anon_end',{token});await again()}});
  again=await poll(()=>rpc('anon_thread',{token,visible:!document.hidden}),t=>{
@@ -108,17 +118,18 @@ async function home(n){
  const p=me.profile;if(!p)return settings({});
  const link=base+'#u/'+p.username;let all=[];
  const draw=d=>{all=d;const live=all.filter(t=>!t.archived), sum=k=>all.reduce((s,t)=>s+t[k],0);
-  const list={New:live.filter(t=>!t.replied),Chats:live.filter(t=>t.replied),Archived:all.filter(t=>t.archived)}[tab];
-  app.innerHTML=`<h2>Hi, ${esc(p.name)}</h2>${me.verified?'':'<p class="card">Confirm your email to get new-message alerts. <button class="link" id="resend">Send the link again</button></p>'}<section class="hero"><p>${esc(link.replace(/^https?:\/\//,''))}</p><button id="share">Share link</button> <button id="copy">Copy</button><a href="https://wa.me/?text=${encodeURIComponent('Send me an anonymous message: '+link)}" target="_blank" rel="noopener">WhatsApp</a><a href="#u/${p.username}">Preview</a></section>
-  <div class="stats">${[[sum('received'),'Received'],[sum('unread'),'Unread'],[live.filter(t=>t.replied&&!t.ended).length,'Active chats']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-  <nav class="seg">${['New','Chats','Archived'].map(x=>`<button data-t="${x}" class="${x===tab?'on':''}">${x}</button>`).join('')}</nav>
-  ${list.map(t=>`<a class="row" href="#c/${t.id}"><span class="av">${esc(t.alias[0])}</span><div><b>${esc(t.alias)}</b><p>${esc(t.preview)}</p><small>${when(t.last_at)}</small></div>${t.unread?`<span class="badge">${t.unread}</span>`:''}</a>`).join('')||`<p class="empty">${{New:'No new messages. Share your link to get some.',Chats:'Reply to a message to start a chat.',Archived:'Nothing archived.'}[tab]}</p>`}
-  ${saved().length?'<h3>Messages you sent</h3>'+saved().map(c=>`<a class="row" href="#t/${esc(c.token)}"><div>To ${esc(c.to)}</div>${fresh[c.token]?`<span class="badge">${fresh[c.token]} new</span>`:''}</a>`).join(''):''}
-  <p><button class="link" id="edit">Edit profile</button> &nbsp; <button class="link" id="out">Log out</button></p>`;
+  const rows=l=>l.map(t=>`<a class="row" href="#c/${t.id}"><span class="av">${esc(t.alias[0])}</span><div><b>${esc(t.alias)}</b><p>${esc(t.preview)}</p><small>${when(t.last_at)}</small></div>${t.unread?`<span class="badge">${t.unread}</span>`:''}</a>`).join('');
+  const none=m=>`<p class="empty">${m}</p>`, fresh_=live.filter(t=>!t.replied), chats=live.filter(t=>t.replied), old=all.filter(t=>t.archived);
+  const views={
+   Chats:()=>`<h2>Chats</h2><button class="chip alerts">Turn on alerts</button>${rows(chats)||none('Reply to a message to start a chat.')}${saved().length?'<h3>Messages you sent</h3>'+saved().map(c=>`<a class="row" href="#t/${esc(c.token)}"><span class="av">${esc(c.to[0])}</span><div>${esc(c.to)}</div>${fresh[c.token]?`<span class="badge">${fresh[c.token]}</span>`:''}</a>`).join(''):''}${old.length?'<h3>Archived</h3>'+rows(old):''}`,
+   Inbox:()=>`<h2>New messages</h2>${rows(fresh_)||none('No new messages. Share your link to get some.')}`,
+   Share:()=>`<h2>Share your link</h2><section class="hero"><p>${esc(link.replace(/^https?:\/\//,''))}</p><button id="share">Share link</button> <button id="copy">Copy</button><a href="https://wa.me/?text=${encodeURIComponent('Send me an anonymous message: '+link)}" target="_blank" rel="noopener">WhatsApp</a><a href="#u/${p.username}">Preview</a></section><div class="stats">${[[sum('received'),'Received'],[sum('unread'),'Unread'],[chats.filter(t=>!t.ended).length,'Active chats']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>`,
+   Profile:()=>`<h2>${esc(p.name)}</h2><p>@${esc(p.username)}<br>${esc(p.bio)}</p>${me.verified?'':'<p class="card">Confirm your email to get new-message alerts. <button class="link" id="resend">Send the link again</button></p>'}<p><button class="chip alerts">Turn on alerts</button></p><button class="main" id="edit">Edit profile</button> <button id="out">Log out</button><p><small>Anonichat by WasiuTech</small></p>`};
+  app.innerHTML=views[tab]()+`<nav class="bottom">${[['Chats','chats',chats],['Inbox','inbox',fresh_],['Share','share'],['Profile','me']].map(([t,i,l])=>{const n=l?l.reduce((x,y)=>x+y.unread,0):0;return`<button data-t="${t}" class="${t===tab?'on':''}">${icon(i)}${t}${n?`<span class="badge">${n}</span>`:''}</button>`}).join('')}</nav>`;
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw(all)});
   on('resend',async()=>{await rpc('resend_verify');toast('Check your email')});
   on('copy',()=>copy(link));on('share',()=>navigator.share?navigator.share({url:link,text:'Send me an anonymous message'}).catch(()=>{}):copy(link));
-  $('edit').onclick=()=>settings(p);on('out',async()=>{if(await ask('Log out?')){await rpc('logout');route()}})};
+  if($('edit'))$('edit').onclick=()=>settings(p);on('out',async()=>{if(await ask('Log out?')){await rpc('logout',{endpoint:(await subNow())?.endpoint});route()}})};
  await poll(()=>rpc('inbox'),draw);
 }
 function settings(p){
@@ -143,7 +154,23 @@ async function route(){const n=++run;clearTimeout(timer);scrollTo(0,0);const[k,v
  try{if(k==='u')await publicPage(v,n);else if(k==='t')await anonChat(v,n);else if(k==='c')await ownerChat(v,n);else if(k==='verify')await verifyPage(v,n);else if(k==='reset')resetPage(v);else await home(n)}
  catch(e){app.innerHTML=`<h2>Couldn’t load this page</h2><p>${esc(e.message)}</p><button class="main" onclick="route()">Try again</button>`}}
 let fresh={};
+const canPush='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+if(canPush)navigator.serviceWorker.register('/sw.js');
+const subNow=async()=>canPush?(await navigator.serviceWorker.ready).pushManager.getSubscription():null;
+async function syncPush(){
+ if(!canPush||Notification.permission!=='granted')return;
+ const reg=await navigator.serviceWorker.ready;let s=await reg.pushManager.getSubscription();
+ if(!s){const k=await rpc('push_key');s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))})}
+ await rpc('subscribe',{endpoint:s.endpoint,tokens:saved().map(c=>c.token)});
+}
+async function enableAlerts(){
+ if(!canPush)return toast('On iPhone, first add the app to your Home Screen, then open it from there.');
+ if(await Notification.requestPermission()!=='granted')return toast('Notifications are blocked. Allow them in your browser settings.');
+ await syncPush();toast('Alerts are on');
+}
+document.addEventListener('click',e=>{if(e.target.closest('.alerts'))enableAlerts().catch(x=>toast(x.message))});
+syncPush().catch(()=>{});
 async function badge(){try{const d=await rpc('badge',{tokens:saved().map(c=>c.token)});fresh=d.sent;const n=d.count>99?'99+':d.count||'';$('dot').textContent=n;document.title=(n?`(${n}) `:'')+'Anonichat'}catch{}}
 setInterval(badge,8000);document.addEventListener('visibilitychange',badge);
-onhashchange=()=>{route();setTimeout(badge,1000)};route();badge();
+onhashchange=()=>{route();setTimeout(badge,1000)};route();badge();setTimeout(()=>$('splash').remove(),2100);
 </script></body></html>

@@ -8,3 +8,9 @@
 
 After this, every push to the main branch deploys. If `schema.sql` changes, run it again in the D1 Console.
 Never commit API keys.
+
+## Updating
+Upload all files to GitHub, keep your own `MAIL_FROM` line in `wrangler.toml`, and run `schema.sql` again in the D1 Console (safe to repeat).
+
+## Alerts
+Each person taps "Turn on alerts". On iPhone (iOS 16.4 or newer) the app must first be added to the Home Screen.
