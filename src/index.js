@@ -2,10 +2,7 @@ import { Fail, must, sha, database } from './lib.js';
 import { Room, connect } from './room.js';
 import auth from './routes/auth.js';
 import open from './routes/public.js';
-import ownerRoutes from './routes/owner.js';
-import admin, { isAdmin } from './routes/admin.js';
-
-const owner = { ...ownerRoutes, ...admin };
+import owner from './routes/owner.js';
 
 async function context(req, env, ctx, url) {
   const db = database(env.DB);
@@ -16,7 +13,6 @@ async function context(req, env, ctx, url) {
 }
 const session = {
   me: async c => { const { db, me } = c; return me && {
-    admin: await isAdmin(c),
     verified: !!await db.one('select 1 from verified where user=?', me.id),
     profile: me.username ? { username: me.username, name: me.name, bio: me.bio, accepting: !!me.accepting } : null,
   }; },

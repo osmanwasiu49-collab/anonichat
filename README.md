@@ -14,5 +14,3 @@ Deploy: push to GitHub; Cloudflare runs `npx wrangler deploy`. Set `MAIL_FROM` a
 Local: `npm install`, then `npm run dev`.
 
 Test: with `npm run dev` running, `pip install playwright`, `playwright install chromium`, then `python tests/smoke.py`.
-
-Admin: set `ADMIN_EMAIL` in `wrangler.toml` to your confirmed account email, then open the menu > Review reports.

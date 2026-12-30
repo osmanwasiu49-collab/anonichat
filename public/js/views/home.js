@@ -1,7 +1,6 @@
-import { $, state, esc, toast, rpc, store, saved, on, ask, copy, when, icon, av, poll, app, base } from '../core.js';
+import { $, state, esc, toast, rpc, store, mine, on, ask, copy, when, icon, av, poll, app, base } from '../core.js';
 import { authPage } from './auth.js';
 import { settings } from './settings.js';
-import { shareCard } from '../card.js';
 import { route } from '../main.js';
 import { subNow } from '../alerts.js';
 
@@ -21,6 +20,7 @@ export async function home(n) {
   if (!me) return authPage();
   const p = me.profile;
   if (!p) return settings({});
+  state.me = p.username;
   const link = base + '#u/' + p.username;
   const short = link.replace(/^https?:\/\//, '');
   const share = () => navigator.share
@@ -38,7 +38,7 @@ export async function home(n) {
     const top = main && (live.find(t => t.id === pin) || live.find(t => t.unread));
     const rows = lists[state.tab].filter(t => t !== top)
       .map(t => row({ href: '#c/' + t.id, name: t.alias, preview: t.preview || '', time: when(t.last_at), unread: t.unread })).join('')
-      + (main ? saved().map(c => row({ href: '#t/' + esc(c.token), name: c.to, preview: 'You wrote to them', unread: state.fresh[c.token] })).join('') : '');
+      + (main ? mine().map(c => row({ href: '#t/' + esc(c.token), name: c.to, preview: 'You wrote to them', unread: state.fresh[c.token] })).join('') : '');
     const empty = { Chats: 'No chats yet. Share your link and messages will land here.', New: 'You’re all caught up.', Archived: 'Nothing archived.' };
     const invite = `<section class="feature"><small>Your link</small><h2>Get messages</h2><small>Put it on your status. They write, you reply.</small>
       <div class="bar"><span>${esc(short)}</span><button id="copy">Copy</button></div></section>`;
@@ -55,7 +55,7 @@ export async function home(n) {
   const profile = () => `<div class="profile">${av(p.name)}<h2>${esc(p.name)}</h2><small>@${esc(p.username)}</small><p>${esc(p.bio)}</p>
     <div class="list"><button id="edit">Edit profile</button><button id="copy">Copy my link</button><a href="#u/${p.username}">Preview my page</a>
       <button class="alerts">Turn on alerts</button>${me.verified ? '' : '<button id="resend">Confirm my email</button>'}
-      ${me.admin ? '<a href="#admin">Review reports</a>' : ''}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><button id="out">Log out</button></div>
+<a href="/terms">Terms</a><a href="/privacy">Privacy</a><button id="out">Log out</button></div>
     <small>Anonichat by WasiuTech</small></div>`;
 
   const draw = () => {
@@ -75,7 +75,7 @@ export async function home(n) {
     go('find', () => { searching = !searching; query = ''; draw(); if (searching) $('search').focus(); });
     if ($('search')) $('search').oninput = () => { query = $('search').value.toLowerCase(); filter(); };
     go('edit', () => settings(p));
-    on('card', () => shareCard(p, link));
+    go('card', () => { location.hash = 'card'; });
     on('share', share);
     on('copy', () => copy(link));
     on('resend', async () => { await rpc('resend_verify'); toast('Check your email'); });

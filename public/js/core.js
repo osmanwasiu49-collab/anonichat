@@ -3,7 +3,7 @@ export const $=id=>document.getElementById(id);
 export const app=$('app');
 export const base=location.origin+location.pathname;
 export let toastT;
-export const state={run:0,timer:0,tab:'Chats',fresh:{}};
+export const state={me:'',run:0,timer:0,tab:'Chats',fresh:{}};
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 export const toast=m=>{$('toast').textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').textContent='',3500)};
 export const rpc=async(f,a={})=>{let r;try{r=await fetch('/api/'+f,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(a)})}catch{throw Error('You seem to be offline. Try again.')}
@@ -18,6 +18,8 @@ export const when=t=>{const d=new Date(t),mins=Math.floor((Date.now()-t)/6e4),da
  if(mins<1)return'now';if(mins<60)return mins+'m';if(days===0)return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
  return days===1?'yesterday':d.toLocaleDateString([],days<7?{weekday:'short'}:{day:'numeric',month:'short'})};
 export const back=(href='#',label='Back')=>`<p><a href="${href}">${label}</a></p>`;
+// Only the chats sent by the current account (or while logged out)
+export const mine=()=>saved().filter(c=>(c.by||'')===state.me);
 export const av=name=>`<span class="av c${name.charCodeAt(0)%4}">${esc(name[0].toUpperCase())}</span>`;
 export const paths={plus:'M12 5v14M5 12h14',search:'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4',dots:'M12 5v.01M12 12v.01M12 19v.01',back:'M20 12H4M10 6l-6 6 6 6',send:'M3 20l18-8L3 4v6l12 2-12 2z',chats:'M4 5h16v11H9l-5 4z',inbox:'M4 5h16v14H4zM4 13h5l1 2h4l1-2h5',share:'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',me:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0'};
 export const icon=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[n]}"/></svg>`;

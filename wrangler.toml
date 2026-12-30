@@ -4,7 +4,6 @@ compatibility_date = "2025-09-01"
 
 [vars]
 MAIL_FROM = "you@gmail.com"
-ADMIN_EMAIL = ""
 
 [assets]
 directory = "./public"

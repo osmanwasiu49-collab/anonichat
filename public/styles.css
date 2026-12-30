@@ -77,3 +77,8 @@ dialog{border:0;border-radius:28px;max-width:20rem;padding:1.3rem;background:var
 .home.enter,.auth{animation:rise .25s ease-out}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}@keyframes blink{50%{opacity:.35}}@keyframes pop{from{transform:scale(.4);opacity:0}}@keyframes bye{to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}#splash{animation:bye 0s .8s forwards!important}}
+/* Card studio */
+.studio{display:grid;gap:.6rem;text-align:center}.studio .title h2{margin:0}.studio .title a{text-decoration:none}
+#preview{width:min(60%,15rem);aspect-ratio:9/16;margin:0 auto;border-radius:24px;background:var(--fill)}
+.swatches{display:flex;justify-content:center;gap:.8rem}.swatches button{width:2.6rem;height:2.6rem;padding:0;border-radius:50%}.swatches .on{border:3px solid var(--ink)}
+.wide{width:100%;margin:0}

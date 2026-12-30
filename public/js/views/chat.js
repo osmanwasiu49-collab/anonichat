@@ -49,7 +49,8 @@ export async function ownerChat(id, n) {
     [info.archived ? 'restore' : 'archive']: info.archived ? 'Restore' : 'Archive',
     end: 'End chat', report: 'Report', block: 'Block sender', delete: 'Delete',
   };
-  app.innerHTML = screen(info.alias, `<button id="pin">${store(localStorage, 'pin') === id ? 'Unpin' : 'Pin to top'}</button>` + Object.entries(actions).map(([a, l]) => `<button id="a_${a}">${l}</button>`).join(''));
+  app.innerHTML = screen(info.alias, `<button id="tocard">Share as card</button><button id="pin">${store(localStorage, 'pin') === id ? 'Unpin' : 'Pin to top'}</button>` + Object.entries(actions).map(([a, l]) => `<button id="a_${a}">${l}</button>`).join(''));
+  on('tocard', () => { location.hash = 'card/' + id; });
   on('pin', async () => {
     const pinned = store(localStorage, 'pin') === id;
     store(localStorage, 'pin', pinned ? '' : id);

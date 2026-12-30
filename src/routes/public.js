@@ -15,6 +15,7 @@ export default {
     const text = messageText(body.body);
     const owner = await db.one('select id from users where username=? and accepting=1', String(body.u).toLowerCase());
     must(owner, 'This inbox is not taking messages.');
+    must(c.me?.id !== owner.id, 'You can’t send a message to yourself.');
     await limit(db, 'msg' + ip, 20);
     await notBanned(db, ip);
     // Blocked senders see success, but nothing reaches the inbox
@@ -71,7 +72,7 @@ export default {
    for(const token of tokens(a)){
     const n=(await db.one('select count(*) n from threads t join messages m on m.thread=t.id where t.token_hash=? and m.from_owner=1 and m.at>coalesce((select at from seen where thread=t.id and side=0),0)',await sha(String(token)))).n;
     if(n){sent[token]=n;count+=n}}
-   return { count, sent };
+   return { count, sent, user: me?.username || '' };
   },
   push_key: async ({ env }) => (await vapid(env)).pub,
   async subscribe({ db, me, ip, body }) {
