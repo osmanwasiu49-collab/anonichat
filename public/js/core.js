@@ -14,11 +14,12 @@ export const act=(el,fn)=>async e=>{e?.preventDefault();if(el.disabled)return;el
 export const on=(id,fn)=>{const el=$(id);if(el)el.onclick=act(el,fn)};
 export const ask=q=>new Promise(res=>{const d=$('ask');$('q').textContent=q;d.returnValue='';d.onclose=()=>res(d.returnValue==='yes');d.showModal()});
 export const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('Link copied')}catch{toast('Press and hold the link to copy it')}};
-export const when=t=>{const d=new Date(t),days=Math.round((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/864e5);
- return days===0?d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):days===1?'Yesterday':d.toLocaleDateString([],{day:'numeric',month:'short'})};
+export const when=t=>{const d=new Date(t),mins=Math.floor((Date.now()-t)/6e4),days=Math.round((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/864e5);
+ if(mins<1)return'now';if(mins<60)return mins+'m';if(days===0)return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+ return days===1?'yesterday':d.toLocaleDateString([],days<7?{weekday:'short'}:{day:'numeric',month:'short'})};
 export const back=(href='#',label='Back')=>`<p><a href="${href}">${label}</a></p>`;
 export const av=name=>`<span class="av c${name.charCodeAt(0)%4}">${esc(name[0].toUpperCase())}</span>`;
-export const paths={search:'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4',dots:'M12 5v.01M12 12v.01M12 19v.01',back:'M20 12H4M10 6l-6 6 6 6',send:'M3 20l18-8L3 4v6l12 2-12 2z',chats:'M4 5h16v11H9l-5 4z',inbox:'M4 5h16v14H4zM4 13h5l1 2h4l1-2h5',share:'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',me:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0'};
+export const paths={plus:'M12 5v14M5 12h14',search:'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4',dots:'M12 5v.01M12 12v.01M12 19v.01',back:'M20 12H4M10 6l-6 6 6 6',send:'M3 20l18-8L3 4v6l12 2-12 2z',chats:'M4 5h16v11H9l-5 4z',inbox:'M4 5h16v14H4zM4 13h5l1 2h4l1-2h5',share:'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',me:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0'};
 export const icon=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[n]}"/></svg>`;
 export const composer=(label,ph='Write a message')=>`<div class="dock"><textarea id="text" maxlength="1000" placeholder="${ph}" aria-label="Message"></textarea><div class="bar"><small id="count">0/1000</small><button class="main" id="send" aria-label="${label}">${label==='Send anonymously'?label:icon('send')}</button></div></div>`;
 // Keeps unsent text for this screen, counts characters, sends with Ctrl/Cmd+Enter

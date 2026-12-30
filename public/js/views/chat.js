@@ -49,7 +49,13 @@ export async function ownerChat(id, n) {
     [info.archived ? 'restore' : 'archive']: info.archived ? 'Restore' : 'Archive',
     end: 'End chat', report: 'Report', block: 'Block sender', delete: 'Delete',
   };
-  app.innerHTML = screen(info.alias, Object.entries(actions).map(([a, l]) => `<button id="a_${a}">${l}</button>`).join(''));
+  app.innerHTML = screen(info.alias, `<button id="pin">${store(localStorage, 'pin') === id ? 'Unpin' : 'Pin to top'}</button>` + Object.entries(actions).map(([a, l]) => `<button id="a_${a}">${l}</button>`).join(''));
+  on('pin', async () => {
+    const pinned = store(localStorage, 'pin') === id;
+    store(localStorage, 'pin', pinned ? '' : id);
+    $('pin').textContent = pinned ? 'Pin to top' : 'Unpin';
+    toast(pinned ? 'Unpinned' : 'Pinned');
+  });
   const key = 'c:' + id;
   let again;
   wire(key, async body => { await rpc('reply', { t: id, body }); store(sessionStorage, key, ''); await again(); });
