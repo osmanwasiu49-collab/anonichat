@@ -1,4 +1,4 @@
-import { must, sha, uuid, limit, messageText, thread, markSeen, addMessage } from '../lib.js';
+import { must, sha, uuid, limit, messageText, thread, markSeen, addMessage, notBanned } from '../lib.js';
 import { notifyOwner } from '../services/notify.js';
 import { signal } from '../room.js';
 import { vapid } from '../services/push.js';
@@ -16,6 +16,7 @@ export default {
     const owner = await db.one('select id from users where username=? and accepting=1', String(body.u).toLowerCase());
     must(owner, 'This inbox is not taking messages.');
     await limit(db, 'msg' + ip, 20);
+    await notBanned(db, ip);
     // Blocked senders see success, but nothing reaches the inbox
     const blocked = await db.one('select 1 from threads where owner=? and blocked=1 and ip_hash=?', owner.id, ip) ? 1 : 0;
     const id = uuid(), alias = names[Math.floor(Math.random() * names.length)] + ' ' + Math.floor(100 + Math.random() * 900);
@@ -37,11 +38,25 @@ export default {
     must(t.replied, 'You can write again once they reply.');
     const text = messageText(c.body.body);
     await limit(c.db, 'msg' + c.ip, 20);
+    await notBanned(c.db, c.ip);
     if (t.blocked) return true;
     await addMessage(c.db, t.id, 0, text);
     await c.db.run('update threads set unread=unread+1,last_at=?,archived=0 where id=?', Date.now(), t.id);
     signal(c, t.id);
     await notifyOwner(c, t.owner);
+    return true;
+  },
+  async anon_delete(c) {
+    const t = await find(c);
+    must(t, 'This chat no longer exists.');
+    await c.db.run('delete from messages where id=? and thread=? and from_owner=0', Number(c.body.id), t.id);
+    signal(c, t.id);
+    return true;
+  },
+  async anon_report(c) {
+    const t = await find(c);
+    must(t, 'This chat no longer exists.');
+    await c.db.run('update threads set reported=1 where id=?', t.id);
     return true;
   },
   async anon_end(c) {

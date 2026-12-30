@@ -15,3 +15,4 @@ create table if not exists hits(key text, at integer);
 create index if not exists hits_i on hits(key,at);
 create index if not exists threads_i on threads(owner);
 create index if not exists messages_i on messages(thread);
+create table if not exists banned(ip_hash text primary key);

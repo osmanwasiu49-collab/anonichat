@@ -25,17 +25,21 @@ export const composer=(label,ph='Write a message')=>`<div class="dock"><textarea
 export function wire(key,fn){const t=$('text');t.value=store(sessionStorage,key)||'';
  const up=()=>{$('count').textContent=t.value.length+'/1000';store(sessionStorage,key,t.value)};t.oninput=up;up();
  t.onkeydown=e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey))$('send').click()};
- on('send',async()=>{const v=t.value.trim();if(!v)return toast('Write something first');await fn(v);t.value='';up()})}
+ on('send',async()=>{const v=t.value.trim();if(!v)return toast('Write something first');
+  const log=$('log');let temp;if(log){temp=document.createElement('div');temp.className='m me pending';temp.textContent=v;log.append(temp);log.scrollTop=log.scrollHeight;t.value=''}
+  try{await fn(v);t.value='';up()}catch(e){temp?.remove();t.value=v;up();throw e}})}
 // Refreshes every 4s, redraws only when something changed
 // Redraws when data changes. With `live`, a WebSocket triggers it instantly and polling is only the fallback.
 export async function poll(get,draw,live){const n=state.run;let last,socket,busy=false,again=false;
  const connect=()=>{if(!live||(socket&&socket.readyState<2))return;
   socket=new WebSocket(location.origin.replace(/^http/,'ws')+'/live'+(live.thread?'?t='+live.thread:''),live.token?[live.token]:[]);
-  socket.onopen=socket.onmessage=()=>tick();state.socket=socket};
+  socket.onopen=()=>tick();socket.onmessage=e=>{if(e.data!=='typing')return tick();const s=$('typing');if(!s)return;s.hidden=false;clearTimeout(s.t);s.t=setTimeout(()=>s.hidden=true,2500)};state.socket=socket};
  const tick=async()=>{if(n!==state.run)return;if(busy){again=true;return}busy=true;clearTimeout(state.timer);
   try{const d=await get();if(n===state.run){const j=JSON.stringify(d);if(j!==last){last=j;draw(d)}}}catch(e){if(n===state.run)toast(e.message)}
   busy=false;if(n!==state.run)return;if(again){again=false;return tick()}
   connect();state.timer=setTimeout(tick,socket?.readyState===1?20000:4000)};
  await tick();return tick}
 export function bubbles(m){const log=$('log'), near=log.scrollTop+log.clientHeight>log.scrollHeight-150, first=!$('log').childElementCount;
- $('log').innerHTML=m.map(x=>`<div class="m ${x.mine?'me':''}">${esc(x.body)}<small>${when(x.at)}${x.mine?`<span class="tick ${x.read?'read':''}" title="${x.read?'Read':'Sent'}"><svg class="i" viewBox="0 0 24 18" aria-hidden="true"><path d="${x.read?'M2 9l5 5L17 4M11 13l1 1L22 4':'M5 9l5 5L20 4'}"/></svg></span>`:''}</small></div>`).join('');if(first||near)log.scrollTop=log.scrollHeight}
+ let day='';log.innerHTML=m.map(x=>{const d=new Date(x.at),label=d.toDateString()===new Date().toDateString()?'Today':d.toLocaleDateString([],{day:'numeric',month:'long'});
+  const sep=label!==day?`<p class="day">${day=label}</p>`:'';
+  return sep+`<div class="m ${x.mine?'me':''}" data-id="${x.id}">${esc(x.body)}<small>${d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${x.mine?`<span class="tick ${x.read?'read':''}" title="${x.read?'Read':'Sent'}"><svg class="i" viewBox="0 0 24 18" aria-hidden="true"><path d="${x.read?'M2 9l5 5L17 4M11 13l1 1L22 4':'M5 9l5 5L20 4'}"/></svg></span>`:''}</small></div>`}).join('');if(first||near)log.scrollTop=log.scrollHeight}

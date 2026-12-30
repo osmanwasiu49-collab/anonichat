@@ -11,7 +11,7 @@ with sync_playwright() as p:
     errors = []
     for page in (owner, sender):
         page.on('pageerror', lambda e: errors.append(str(e)))
-    owner.goto(url); owner.click('#swap'); owner.fill('#email', name + '@example.com'); owner.fill('#pw', 'password123'); owner.click('#go')
+    owner.goto(url); owner.click('#swap'); owner.fill('#email', name + '@example.com'); owner.fill('#pw', 'password123'); owner.check('#age'); owner.click('#go')
     owner.fill('#u', name); owner.fill('#n', 'Test'); owner.click('#save'); owner.wait_for_selector('.tabs')
     sender.goto(url + '#u/' + name); sender.fill('#text', 'hi'); sender.click('#send'); sender.click('text=Open chat')
     owner.click('[data-t=New]'); owner.click('.row', timeout=9000); owner.wait_for_selector('.m')
@@ -25,8 +25,16 @@ with sync_playwright() as p:
     print(f'delivered in {time.time() - start:.2f}s')
     owner.wait_for_selector('.m.me .tick.read', timeout=3000)
     owner.screenshot(path='/tmp/chat.png')
+    sender.type('#text', 'typing now'); owner.wait_for_selector('#typing:not([hidden])', timeout=2500)
+    sender.fill('#text', 'kys'); sender.click('#send'); sender.wait_for_selector('text=looks abusive')
+    owner.click('.m.me'); owner.click('dialog button[value=yes]'); sender.wait_for_selector('#log >> text=hello', state='detached', timeout=3000)
     owner.click('.back'); owner.click('[data-t=Chats]'); owner.wait_for_selector('.row'); owner.screenshot(path='/tmp/home.png')
     owner.click('#find'); owner.fill('#search', 'zzzz'); assert not owner.is_visible('.row'); owner.click('#more'); assert owner.is_visible('#out')
+    owner.goto(url); owner.click('#more')
+    with owner.expect_download() as d: owner.click('#card')
+    d.value.save_as('/tmp/card.png')
+    owner.click('#more') if not owner.is_visible('#edit') else None
+    owner.click('#edit'); owner.click('.danger summary'); owner.fill('#dp', 'password123'); owner.click('#del'); owner.wait_for_selector('#email')
     assert not errors, errors
     print('PASS')
     browser.close()

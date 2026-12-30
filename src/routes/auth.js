@@ -34,6 +34,7 @@ async function consume({ db }, row) {
 export default {
   async signup(c) {
     await limit(c.db, 'auth' + c.ip, 15);
+    must(c.body.adult === true, 'You need to be 18 or older to use Anonichat.');
     const email = cleanEmail(c.body.email), password = validPassword(c.body.password);
     must(/^\S+@\S+\.\S+$/.test(email), 'Enter a valid email.');
     must(!await c.db.one('select 1 from users where email=?', email), 'That email already has an account.');
@@ -48,6 +49,15 @@ export default {
     const user = await c.db.one('select * from users where email=?', cleanEmail(c.body.email));
     must(user && await hashPassword(String(c.body.password), user.salt) === user.hash, 'Wrong email or password.');
     await startSession(c, user.id);
+    return true;
+  },
+  async delete_account({ db, me, body, headers, ip }) {
+    must(me, 'Please log in again.');
+    await limit(db, 'auth' + ip, 15);
+    must(await hashPassword(String(body.password), me.salt) === me.hash, 'Wrong password.');
+    await db.run('delete from push where target=?', 'u:' + me.id);
+    await db.run('delete from users where id=?', me.id);
+    headers['set-cookie'] = 'sid=; Path=/; Max-Age=0';
     return true;
   },
   async logout({ db, me, sid, body, headers }) {

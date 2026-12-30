@@ -7,8 +7,11 @@ export const uuid = () => crypto.randomUUID();
 export const messageText = s => {
   s = String(s ?? '').trim();
   must(s && s.length <= 1000, 'Messages must be 1 to 1000 characters.');
+  must(!abusive.test(s), 'This message looks abusive, so it was not sent.');
   return s;
 };
+// A first line of defence only: easy to get around, so reporting still matters
+const abusive = /\b(kill (yourself|urself)|kys|go (and )?die|i('| wi)?ll (kill|rape) (you|u))\b/i;
 export const database = d1 => {
   const q = (sql, args) => d1.prepare(sql).bind(...args);
   return {
@@ -27,10 +30,11 @@ export async function limit(db, key, max) {
 }
 // side: 1 = inbox owner, 0 = anonymous sender
 export const thread = (db, id, side) => db.all(
-  'select from_owner=? mine,body,at,at<=coalesce((select at from seen where thread=m.thread and side=?),0) read from messages m where thread=? order by id',
+  'select id,from_owner=? mine,body,at,at<=coalesce((select at from seen where thread=m.thread and side=?),0) read from messages m where thread=? order by id',
   side, 1 - side, id);
 export const markSeen = async (db, id, side) => (await db.run(
   'insert into seen select ?1,?2,?3 where exists(select 1 from messages where thread=?1 and from_owner!=?2 and at>coalesce((select at from seen where thread=?1 and side=?2),0)) on conflict(thread,side) do update set at=?3',
   id, side, Date.now())).meta.changes > 0;
 export const addMessage = (db, id, fromOwner, body) =>
   db.run('insert into messages(thread,from_owner,body,at) values(?,?,?,?)', id, fromOwner, body, Date.now());
+export const notBanned = async (db, ip) => must(!await db.one('select 1 from banned where ip_hash=?', ip), 'Sending is disabled on this connection.');

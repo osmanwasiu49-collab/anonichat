@@ -1,6 +1,7 @@
 import { $, state, esc, toast, rpc, saved, on, ask, copy, when, icon, av, poll, app, base } from '../core.js';
 import { authPage } from './auth.js';
 import { settings } from './settings.js';
+import { shareCard } from '../card.js';
 import { route } from '../main.js';
 import { subNow } from '../alerts.js';
 
@@ -32,8 +33,8 @@ export async function home(n) {
         <button class="round" id="find" aria-label="Search">${icon('search')}</button>
         <button class="round" id="more" aria-label="Menu" aria-expanded="${menu}">${icon('dots')}</button></div>
       <div class="menu" id="menu" ${menu ? '' : 'hidden'}>
-        <button id="edit">Edit profile</button><a href="#u/${p.username}">View my page</a><button class="alerts">Turn on alerts</button>
-        ${me.verified ? '' : '<button id="resend">Confirm my email</button>'}<button id="out">Log out</button></div>
+        <button id="card">Create share card</button><button id="edit">Edit profile</button><a href="#u/${p.username}">View my page</a><button class="alerts">Turn on alerts</button>
+        ${me.verified ? '' : '<button id="resend">Confirm my email</button>'}${me.admin ? '<a href="#admin">Review reports</a>' : ''}<a href="/terms">Terms</a><a href="/privacy">Privacy</a><button id="out">Log out</button></div>
       <input id="search" type="search" placeholder="Search chats" aria-label="Search chats" value="${esc(query)}" ${searching ? '' : 'hidden'}>
       <nav class="tabs">${Object.keys(lists).map(t => {
         const unread = lists[t].reduce((s, x) => s + x.unread, 0);
@@ -48,6 +49,7 @@ export async function home(n) {
     $('search').oninput = () => { query = $('search').value.toLowerCase(); filter(); };
     $('edit').onclick = () => settings(p);
     on('resend', async () => { await rpc('resend_verify'); toast('Check your email'); });
+    on('card', () => shareCard(p, link));
     on('share', () => navigator.share
       ? navigator.share({ url: link, text: 'Send me an anonymous message' }).catch(() => {})
       : copy(link));

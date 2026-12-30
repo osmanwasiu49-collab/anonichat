@@ -3,6 +3,10 @@ import { sha, database } from './lib.js';
 
 // One room per conversation. It only says "something changed"; clients then fetch through the normal API.
 export class Room extends DurableObject {
+  webSocketMessage(from, message) {
+    if (message !== 'typing') return;
+    for (const ws of this.ctx.getWebSockets()) if (ws !== from) { try { ws.send('typing'); } catch {} }
+  }
   async fetch(req) {
     if (req.method === 'POST') {
       for (const ws of this.ctx.getWebSockets()) { try { ws.send('changed'); } catch {} }

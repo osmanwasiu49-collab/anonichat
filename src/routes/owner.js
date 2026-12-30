@@ -40,6 +40,12 @@ export default {
     c.ctx.waitUntil(push(c.env, 't:' + t.token_hash));
     return true;
   },
+  async delete_message(c) {
+    const t = await owned(c);
+    await c.db.run('delete from messages where id=? and thread=? and from_owner=1', Number(c.body.id), t.id);
+    signal(c, t.id);
+    return true;
+  },
   async act(c) {
     const t = await owned(c);
     if (c.body.a === 'delete') await c.db.run('delete from threads where id=?', t.id);
