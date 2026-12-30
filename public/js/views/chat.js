@@ -1,3 +1,4 @@
+import { holdAndSwipe, sheet } from '../gestures.js';
 import { $, state, esc, toast, rpc, store, on, ask, icon, av, composer, wire, poll, bubbles, app } from '../core.js';
 
 const screen = (name, actions) => `<div class="chat">
@@ -5,6 +6,7 @@ const screen = (name, actions) => `<div class="chat">
     <div class="who">${av(name)}<div><b>${esc(name)}</b><small id="sub">Anonymous chat</small></div></div>
     <details><summary class="round" aria-label="Options">${icon('dots')}</summary><div class="menu">${actions}</div></details></div>
   <div id="log" aria-live="polite"></div><p id="typing" class="typing" hidden aria-label="Typing"><i></i><i></i><i></i></p><p id="closed" hidden></p>
+  <button class="round" id="down" aria-label="Latest messages" hidden>${icon('back')}</button><div id="quoting" hidden><span></span><button id="unquote">Cancel</button></div>
   <div id="box">${composer('Send')}</div></div>`;
 
 // Tell the other side we are typing, and let people delete their own messages
@@ -13,11 +15,27 @@ function extras(remove) {
   $('text').addEventListener('input', () => {
     if (state.socket?.readyState === 1 && Date.now() - sent > 1500) { state.socket.send('typing'); sent = Date.now(); }
   });
-  $('log').onclick = async e => {
-    const m = e.target.closest('.m.me[data-id]');
-    if (m && await ask('Delete this message for both of you?')) try { await remove(Number(m.dataset.id)); } catch (x) { toast(x.message); }
-  };
+  const log = $('log'), down = $('down');
+  log.onscroll = () => { down.hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 200; };
+  down.onclick = () => log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
+  replyTo = null;
+  $('unquote').onclick = () => setReply(null);
+  const quote = m => { if ($('box').hidden) return; setReply(m); $('text').focus(); };
+  holdAndSwipe(log, '.m[data-id]', async m => {
+    const mineMessage = m.classList.contains('me'), text = m.querySelector('.text').textContent;
+    const choice = await sheet({ reply: 'Reply', copy: 'Copy', ...(mineMessage ? { del: 'Delete for both' } : {}) });
+    if (choice === 'reply') quote(m);
+    if (choice === 'copy') { await navigator.clipboard.writeText(text).catch(() => {}); toast('Copied'); }
+    if (choice === 'del' && await ask('Delete this message for both of you?')) try { await remove(Number(m.dataset.id)); } catch (x) { toast(x.message); }
+  }, quote);
 }
+let replyTo = null;
+function setReply(m) {
+  replyTo = m ? Number(m.dataset.id) : null;
+  $('quoting').hidden = !m;
+  if (m) $('quoting').firstElementChild.textContent = m.querySelector('.text').textContent;
+}
+const takeReply = () => { const id = replyTo; setReply(null); return id; };
 const closed = text => { $('closed').textContent = text; $('closed').hidden = !text; $('box').hidden = !!text; };
 
 export async function anonChat(token, n) {
@@ -27,7 +45,7 @@ export async function anonChat(token, n) {
   app.innerHTML = screen(first.to, '<button class="alerts">Turn on alerts</button><button id="report">Report</button><button id="end">End conversation</button>');
   const key = 't:' + token;
   let again;
-  wire(key, async body => { await rpc('anon_send', { token, body }); store(sessionStorage, key, ''); await again(); });
+  wire(key, async body => { await rpc('anon_send', { token, body, reply: takeReply() }); store(sessionStorage, key, ''); await again(); });
   extras(async id => { await rpc('anon_delete', { token, id }); await again(); });
   on('report', async () => { if (await ask('Report this conversation to the Anonichat team?')) { await rpc('anon_report', { token }); toast('Reported'); } });
   on('end', async () => {
@@ -59,7 +77,7 @@ export async function ownerChat(id, n) {
   });
   const key = 'c:' + id;
   let again;
-  wire(key, async body => { await rpc('reply', { t: id, body }); store(sessionStorage, key, ''); await again(); });
+  wire(key, async body => { await rpc('reply', { t: id, body, reply: takeReply() }); store(sessionStorage, key, ''); await again(); });
   extras(async m => { await rpc('delete_message', { t: id, id: m }); await again(); });
   closed(info.ended ? 'This conversation has ended.' : '');
   for (const [a, label] of Object.entries(actions)) {

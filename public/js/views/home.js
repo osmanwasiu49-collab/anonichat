@@ -1,3 +1,4 @@
+import { holdAndSwipe, sheet } from '../gestures.js';
 import { $, state, esc, toast, rpc, store, mine, on, ask, copy, when, icon, av, poll, app, base } from '../core.js';
 import { authPage } from './auth.js';
 import { settings } from './settings.js';
@@ -5,9 +6,10 @@ import { route } from '../main.js';
 import { subNow } from '../alerts.js';
 
 const searchable = (...parts) => esc(parts.join(' ').toLowerCase());
-const row = ({ href, name, preview, time = '', unread = 0 }) => `
+const tick = read => `<span class="tick ${read ? 'read' : ''}"><svg class="i" viewBox="0 0 24 18"><path d="${read ? 'M2 9l5 5L17 4M11 13l1 1L22 4' : 'M5 9l5 5L20 4'}"/></svg></span>`;
+const row = ({ href, name, preview, time = '', unread = 0, sent, read }) => `
   <a class="row ${unread ? 'unread' : ''}" data-name="${searchable(name, preview)}" href="${href}">${av(name)}
-    <div><span class="name">${esc(name)}</span><p>${esc(preview)}</p></div>
+    <div><span class="name">${esc(name)}</span><p>${sent ? tick(read) : ''}${esc(preview)}</p></div>
     <span class="meta"><small>${time}</small>${unread ? `<span class="badge">${unread}</span>` : ''}</span></a>`;
 const feature = (t, pinned) => `
   <a class="feature" data-name="${searchable(t.alias, t.preview)}" href="#c/${t.id}">
@@ -37,7 +39,7 @@ export async function home(n) {
     const pin = store(localStorage, 'pin');
     const top = main && (live.find(t => t.id === pin) || live.find(t => t.unread));
     const rows = lists[state.tab].filter(t => t !== top)
-      .map(t => row({ href: '#c/' + t.id, name: t.alias, preview: t.preview || '', time: when(t.last_at), unread: t.unread })).join('')
+      .map(t => row({ href: '#c/' + t.id, name: t.alias, preview: t.preview || '', time: when(t.last_at), unread: t.unread, sent: t.last_mine, read: t.seen })).join('')
       + (main ? mine().map(c => row({ href: '#t/' + esc(c.token), name: c.to, preview: 'You wrote to them', unread: state.fresh[c.token] })).join('') : '');
     const empty = { Chats: 'No chats yet. Share your link and messages will land here.', New: 'You’re all caught up.', Archived: 'Nothing archived.' };
     const invite = `<section class="feature"><small>Your link</small><h2>Get messages</h2><small>Put it on your status. They write, you reply.</small>
@@ -68,6 +70,21 @@ export async function home(n) {
         <button id="card" class="create" aria-label="Create share card">${icon('plus')}</button>
         <button id="toMe" class="${view === 'me' ? 'on' : ''}">${icon('me')}Profile</button></nav>`;
 
+    holdAndSwipe(app.firstElementChild, '.row[href^="#c/"]', async el => {
+      const t = all.find(x => '#c/' + x.id === el.getAttribute('href'));
+      const pinned = store(localStorage, 'pin') === t.id;
+      const choice = await sheet({ pin: pinned ? 'Unpin' : 'Pin to top', [t.archived ? 'restore' : 'archive']: t.archived ? 'Restore' : 'Archive', delete: 'Delete chat' });
+      if (!choice) return;
+      try {
+        if (choice === 'pin') store(localStorage, 'pin', pinned ? '' : t.id);
+        else {
+          if (choice === 'delete' && !await ask('Delete this chat? This can’t be undone.')) return;
+          await rpc('act', { t: t.id, a: choice });
+          all = await rpc('inbox');
+        }
+        draw();
+      } catch (x) { toast(x.message); }
+    });
     const go = (id, fn) => { if ($(id)) $(id).onclick = fn; };
     app.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { state.tab = b.dataset.t; draw(); }; });
     go('toChats', () => { view = 'chats'; draw(); });

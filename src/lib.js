@@ -30,11 +30,14 @@ export async function limit(db, key, max) {
 }
 // side: 1 = inbox owner, 0 = anonymous sender
 export const thread = (db, id, side) => db.all(
-  'select id,from_owner=? mine,body,at,at<=coalesce((select at from seen where thread=m.thread and side=?),0) read from messages m where thread=? order by id',
+  'select id,from_owner=? mine,body,at,at<=coalesce((select at from seen where thread=m.thread and side=?),0) read,(select quote from replies where message=m.id) quote from messages m where thread=? order by id',
   side, 1 - side, id);
 export const markSeen = async (db, id, side) => (await db.run(
   'insert into seen select ?1,?2,?3 where exists(select 1 from messages where thread=?1 and from_owner!=?2 and at>coalesce((select at from seen where thread=?1 and side=?2),0)) on conflict(thread,side) do update set at=?3',
   id, side, Date.now())).meta.changes > 0;
-export const addMessage = (db, id, fromOwner, body) =>
-  db.run('insert into messages(thread,from_owner,body,at) values(?,?,?,?)', id, fromOwner, body, Date.now());
+export async function addMessage(db, id, fromOwner, body, replyTo) {
+  const { meta } = await db.run('insert into messages(thread,from_owner,body,at) values(?,?,?,?)', id, fromOwner, body, Date.now());
+  // The quote is copied from the same conversation only
+  if (replyTo) await db.run('insert into replies select ?,substr(body,1,140) from messages where id=? and thread=?', meta.last_row_id, Number(replyTo), id);
+}
 export const notBanned = async (db, ip) => must(!await db.one('select 1 from banned where ip_hash=?', ip), 'Sending is disabled on this connection.');

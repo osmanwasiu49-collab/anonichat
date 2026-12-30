@@ -41,7 +41,7 @@ export default {
     await limit(c.db, 'msg' + c.ip, 20);
     await notBanned(c.db, c.ip);
     if (t.blocked) return true;
-    await addMessage(c.db, t.id, 0, text);
+    await addMessage(c.db, t.id, 0, text, c.body.reply);
     await c.db.run('update threads set unread=unread+1,last_at=?,archived=0 where id=?', Date.now(), t.id);
     signal(c, t.id);
     await notifyOwner(c, t.owner);

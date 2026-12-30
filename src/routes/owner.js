@@ -21,6 +21,8 @@ export default {
   },
   inbox: ({ db, me }) => db.all(`select id,alias,replied,ended,archived,unread,last_at,
     (select body from messages m where m.thread=t.id order by m.id desc limit 1) preview,
+    (select from_owner from messages m where m.thread=t.id order by m.id desc limit 1) last_mine,
+    coalesce((select at from seen where thread=t.id and side=0),0)>=(select max(at) from messages where thread=t.id) seen,
     (select count(*) from messages m where m.thread=t.id and from_owner=0) received
     from threads t where owner=? and blocked=0 order by last_at desc`, me.id),
   async open_thread(c) {
@@ -34,7 +36,7 @@ export default {
   async reply(c) {
     const t = await owned(c);
     must(!t.ended, 'This conversation is closed.');
-    await addMessage(c.db, t.id, 1, messageText(c.body.body));
+    await addMessage(c.db, t.id, 1, messageText(c.body.body), c.body.reply);
     await c.db.run('update threads set replied=1,last_at=? where id=?', Date.now(), t.id);
     signal(c, t.id);
     c.ctx.waitUntil(push(c.env, 't:' + t.token_hash));

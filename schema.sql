@@ -16,3 +16,4 @@ create index if not exists hits_i on hits(key,at);
 create index if not exists threads_i on threads(owner);
 create index if not exists messages_i on messages(thread);
 create table if not exists banned(ip_hash text primary key);
+create table if not exists replies(message integer primary key references messages on delete cascade, quote text not null);

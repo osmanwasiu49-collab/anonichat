@@ -1,3 +1,5 @@
+import './side.js';
+import './install.js';
 import { mine } from './core.js';
 import { cardPage } from './views/card.js';
 import { $, state, esc, rpc, saved, app } from './core.js';
