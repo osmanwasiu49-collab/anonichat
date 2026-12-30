@@ -2,7 +2,7 @@ import { holdAndSwipe, sheet } from '../gestures.js';
 import { $, state, esc, toast, rpc, store, mine, on, ask, copy, when, icon, av, poll, app, base } from '../core.js';
 import { authPage } from './auth.js';
 import { settings } from './settings.js';
-import { route } from '../main.js';
+import { route, badge } from '../main.js';
 import { subNow } from '../alerts.js';
 
 const searchable = (...parts) => esc(parts.join(' ').toLowerCase());
@@ -37,7 +37,7 @@ export async function home(n) {
     if (!lists[state.tab]) state.tab = 'Chats';
     const main = state.tab === 'Chats';
     const pin = store(localStorage, 'pin');
-    const top = main && (live.find(t => t.id === pin) || live.find(t => t.unread));
+    const top = main && live.find(t => t.id === pin);
     const rows = lists[state.tab].filter(t => t !== top)
       .map(t => row({ href: '#c/' + t.id, name: t.alias, preview: t.preview || '', time: when(t.last_at), unread: t.unread, sent: t.last_mine, read: t.seen })).join('')
       + (main ? mine().map(c => row({ href: '#t/' + esc(c.token), name: c.to, preview: 'You wrote to them', unread: state.fresh[c.token] })).join('') : '');
@@ -102,5 +102,5 @@ export async function home(n) {
     filter();
     if (searching) $('search')?.focus();
   };
-  await poll(() => rpc('inbox'), data => { all = data; draw(); });
+  await poll(() => rpc('inbox'), data => { all = data; draw(); badge(); }, { inbox: true });
 }

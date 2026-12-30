@@ -27,6 +27,11 @@ export async function connect(req, env, url) {
   const db = database(env.DB);
   const token = req.headers.get('sec-websocket-protocol');
   let thread;
+  if (url.searchParams.has('inbox')) {
+    const sid = (req.headers.get('cookie') || '').match(/(?:^|; )sid=([\w-]+)/)?.[1];
+    const s = sid && await db.one('select user from sessions where hash=? and expires>?', await sha(sid), Date.now());
+    return s ? room(env, 'user:' + s.user).fetch(req) : new Response('Forbidden', { status: 403 });
+  }
   if (token) thread = await db.one('select id from threads where token_hash=?', await sha(token));
   else {
     const sid = (req.headers.get('cookie') || '').match(/(?:^|; )sid=([\w-]+)/)?.[1];

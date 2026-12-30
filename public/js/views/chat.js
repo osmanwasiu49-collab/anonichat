@@ -1,3 +1,4 @@
+import { copy, base } from '../core.js';
 import { holdAndSwipe, sheet } from '../gestures.js';
 import { $, state, esc, toast, rpc, store, on, ask, icon, av, composer, wire, poll, bubbles, app } from '../core.js';
 
@@ -42,10 +43,12 @@ export async function anonChat(token, n) {
   const first = await rpc('anon_thread', { token });
   if (n !== state.run) return;
   if (!first) { app.innerHTML = '<h2>This chat no longer exists</h2><p><a href="#">Back</a></p>'; return; }
-  app.innerHTML = screen(first.to, '<button class="alerts">Turn on alerts</button><button id="report">Report</button><button id="end">End conversation</button>');
+  app.innerHTML = screen(first.to, '<button class="alerts">Turn on alerts</button><button id="link">Copy private link</button><button id="report">Report</button><button id="end">End conversation</button>');
   const key = 't:' + token;
   let again;
   wire(key, async body => { await rpc('anon_send', { token, body, reply: takeReply() }); store(sessionStorage, key, ''); await again(); });
+  state.unreadFrom = 0;
+  on('link', () => copy(base + '#t/' + token));
   extras(async id => { await rpc('anon_delete', { token, id }); await again(); });
   on('report', async () => { if (await ask('Report this conversation to the Anonichat team?')) { await rpc('anon_report', { token }); toast('Reported'); } });
   on('end', async () => {
@@ -54,7 +57,7 @@ export async function anonChat(token, n) {
   again = await poll(() => rpc('anon_thread', { token, visible: !document.hidden }), t => {
     if (!t) return closed('This chat no longer exists.');
     $('sub').textContent = 'You appear as ' + t.alias;
-    closed(t.ended ? 'This conversation has ended.' : t.replied ? '' : 'You can write again once they reply.');
+    closed(t.ended ? 'This conversation has ended.' : '');
     bubbles(t.messages);
   }, { token });
 }
@@ -88,5 +91,12 @@ export async function ownerChat(id, n) {
       location.hash = '';
     });
   }
-  again = await poll(() => rpc('open_thread', { t: id, visible: !document.hidden }), bubbles, { thread: id });
+  state.unreadFrom = 0;
+  let first = true;
+  again = await poll(() => rpc('open_thread', { t: id, visible: !document.hidden }), messages => {
+    if (first && info.unread) state.unreadFrom = messages.filter(m => !m.mine).at(-info.unread)?.id || 0;
+    bubbles(messages);
+    if (first) app.querySelector('.unreadline')?.scrollIntoView({ block: 'center' });
+    first = false;
+  }, { thread: id });
 }

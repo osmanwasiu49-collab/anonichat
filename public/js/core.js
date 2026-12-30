@@ -3,7 +3,7 @@ export const $=id=>document.getElementById(id);
 export const app=$('app');
 export const base=location.origin+location.pathname;
 export let toastT;
-export const state={me:'',run:0,timer:0,tab:'Chats',fresh:{}};
+export const state={me:'',unreadFrom:0,run:0,timer:0,tab:'Chats',fresh:{}};
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 export const toast=m=>{$('toast').textContent=m;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').textContent='',3500)};
 export const rpc=async(f,a={})=>{let r;try{r=await fetch('/api/'+f,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(a)})}catch{throw Error('You seem to be offline. Try again.')}
@@ -35,7 +35,7 @@ export function wire(key,fn){const t=$('text');t.value=store(sessionStorage,key)
 // Redraws when data changes. With `live`, a WebSocket triggers it instantly and polling is only the fallback.
 export async function poll(get,draw,live){const n=state.run;let last,socket,busy=false,again=false;
  const connect=()=>{if(!live||(socket&&socket.readyState<2))return;
-  socket=new WebSocket(location.origin.replace(/^http/,'ws')+'/live'+(live.thread?'?t='+live.thread:''),live.token?[live.token]:[]);
+  socket=new WebSocket(location.origin.replace(/^http/,'ws')+'/live'+(live.thread?'?t='+live.thread:live.inbox?'?inbox=1':''),live.token?[live.token]:[]);
   socket.onopen=()=>tick();socket.onmessage=e=>{if(e.data!=='typing')return tick();const s=$('typing');if(!s)return;s.hidden=false;clearTimeout(s.t);s.t=setTimeout(()=>s.hidden=true,2500)};state.socket=socket};
  const tick=async()=>{if(n!==state.run)return;if(busy){again=true;return}busy=true;clearTimeout(state.timer);
   try{const d=await get();if(n===state.run){const j=JSON.stringify(d);if(j!==last){last=j;draw(d)}}}catch(e){if(n===state.run)toast(e.message)}
@@ -44,5 +44,5 @@ export async function poll(get,draw,live){const n=state.run;let last,socket,busy
  await tick();return tick}
 export function bubbles(m){const log=$('log'), near=log.scrollTop+log.clientHeight>log.scrollHeight-150, first=!$('log').childElementCount;
  let day='';log.innerHTML=m.map(x=>{const d=new Date(x.at),label=d.toDateString()===new Date().toDateString()?'Today':d.toLocaleDateString([],{day:'numeric',month:'long'});
-  const sep=label!==day?`<p class="day">${day=label}</p>`:'';
+  const sep=(label!==day?`<p class="day">${day=label}</p>`:'')+(x.id===state.unreadFrom?'<p class="day unreadline">Unread messages</p>':'');
   return sep+`<div class="m ${x.mine?'me':''}" data-id="${x.id}">${x.quote?`<span class="quote">${esc(x.quote)}</span>`:''}<span class="text">${esc(x.body)}</span><small>${d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${x.mine?`<span class="tick ${x.read?'read':''}" title="${x.read?'Read':'Sent'}"><svg class="i" viewBox="0 0 24 18" aria-hidden="true"><path d="${x.read?'M2 9l5 5L17 4M11 13l1 1L22 4':'M5 9l5 5L20 4'}"/></svg></span>`:''}</small></div>`}).join('');if(first||near)log.scrollTop=log.scrollHeight}

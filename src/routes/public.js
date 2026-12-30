@@ -29,14 +29,13 @@ export default {
   async anon_thread(c) {
     const t = await find(c);
     if (!t) return null;
-    if (c.body.visible && await markSeen(c.db, t.id, 0)) signal(c, t.id);
+    if (c.body.visible && await markSeen(c.db, t.id, 0)) { signal(c, t.id); signal(c, 'user:' + t.owner); }
     return { to: t.to_name, alias: t.alias, replied: t.replied, ended: t.ended && !t.blocked, messages: await thread(c.db, t.id, 0) };
   },
   async anon_send(c) {
     const t = await find(c);
     must(t, 'This chat no longer exists.');
     must(!t.ended || t.blocked, 'This conversation is closed.');
-    must(t.replied, 'You can write again once they reply.');
     const text = messageText(c.body.body);
     await limit(c.db, 'msg' + c.ip, 20);
     await notBanned(c.db, c.ip);
